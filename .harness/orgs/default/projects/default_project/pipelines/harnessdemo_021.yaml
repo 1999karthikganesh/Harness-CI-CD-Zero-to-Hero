@@ -30,7 +30,7 @@ pipeline:
         - name: build_push_docker
           run: |
             set -e
-            DOCKER_USER="<+pipeline.variables.DOCKER_USERNAME>"
+            DOCKER_USER="<+variables.DOCKER_USERNAME>"
             DOCKER_PASS="<+secrets.getValue("DOCKER_PASSWORD")>"
             cd Harness-CI-CD-Zero-to-Hero/Episode-02/python-project
             echo "=== Step 4: Building and Pushing Docker Image ==="
@@ -38,6 +38,8 @@ pipeline:
             docker build -t "$DOCKER_USER/python-harness-app:latest" .
             docker push "$DOCKER_USER/python-harness-app:latest"
             echo "=== Image Pushed Successfully! ==="
+
+        
 
         - name: wait_before_cleanup
           run: |
@@ -50,7 +52,7 @@ pipeline:
         - name: delete_and_verify
           run: |
             set -e
-            DOCKER_USER="<+pipeline.variables.DOCKER_USERNAME>"
+            DOCKER_USER="<+variables.DOCKER_USERNAME>"
             DOCKER_PASS="<+secrets.getValue("DOCKER_PASSWORD")>"
             echo "=== Step 6: Deleting Docker Hub Image ==="
             RESPONSE=$(curl -s -H "Content-Type: application/json" -X POST \
@@ -70,7 +72,7 @@ pipeline:
         - name: final_verify
           run: |
             set -e
-            DOCKER_USER="<+pipeline.variables.DOCKER_USERNAME>"
+            DOCKER_USER="<+variables.DOCKER_USERNAME>"
             echo "=== Step 7: Final Verification ==="
             STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
               "https://hub.docker.com/v2/repositories/$DOCKER_USER/python-harness-app/")
