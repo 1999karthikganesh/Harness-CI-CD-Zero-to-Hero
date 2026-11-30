@@ -1,0 +1,69 @@
+pipeline:
+  name: python-docker-pipeline
+  stages:
+    - name: build-python
+      steps:
+        - name: install_deps
+          run: |
+            git clone https://github.com/1999karthikganesh/Harness-CI-CD-Zero-to-Hero.git
+            cd Harness-CI-CD-Zero-to-Hero/Episode-02/python-project
+            echo "=== Step 1: Installing Dependencies ==="
+            pip install -r requirements.txt
+            echo "=== Dependencies Installed! ==="
+
+        - name: run_tests
+          run: |
+            cd Harness-CI-CD-Zero-to-Hero/Episode-02/python-project
+            echo "=== Step 2: Running Unit Tests ==="
+            pytest test_app.py -v
+            echo "=== All 3 Tests Passed! ==="
+
+        - name: run_app
+          run: |
+            cd Harness-CI-CD-Zero-to-Hero/Episode-02/python-project
+            echo "=== Step 3: Verifying App Works ==="
+            python -c "from app import app; client = app.test_client(); r = client.get('/'); print(r.get_json()); r = client.get('/health'); print(r.get_json()); print('=== App Verified! ===')"
+
+        - name: build_push_docker
+          run: |
+            cd Harness-CI-CD-Zero-to-Hero/Episode-02/python-project
+            echo "=== Step 4: Building and Pushing Docker Image ==="
+            echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+            docker build -t "$DOCKER_USERNAME/python-harness-app:latest" .
+            docker push "$DOCKER_USERNAME/python-harness-app:latest"
+            echo "=== Image Pushed Successfully! ==="
+
+        - name: wait_before_cleanup
+          run: |
+            echo "=== Step 5: Waiting 1 minute ==="
+            echo "Giving Docker Hub time to process the push..."
+            sleep 60
+            echo "=== Done waiting! Proceeding to cleanup ==="
+
+        - name: delete_and_verify
+          run: |
+            echo "=== Step 6: Deleting Docker Hub Image ==="
+            RESPONSE=$(curl -s -H "Content-Type: application/json" -X POST \
+              -d "{\"username\":\"$DOCKER_USERNAME\",\"password\":\"$DOCKER_PASSWORD\"}" \
+              https://hub.docker.com/v2/users/login/)
+            
+            TOKEN=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('token', ''))")
+            if [ -z "$TOKEN" ]; then
+              echo "Failed to log in to Docker Hub: $RESPONSE"
+              exit 1
+            fi
+
+            curl -s -X DELETE -H "Authorization: JWT $TOKEN" \
+              "https://hub.docker.com/v2/repositories/$DOCKER_USERNAME/python-harness-app/"
+            echo "=== Repository Deleted! ==="
+
+        - name: final_verify
+          run: |
+            echo "=== Step 7: Final Verification ==="
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+              "https://hub.docker.com/v2/repositories/$DOCKER_USERNAME/python-harness-app/")
+            if [ "$STATUS" = "404" ]; then
+              echo "✅ Repository python-harness-app — DELETED (not found)"
+            else
+              echo "⚠️ Repository may still exist (status: $STATUS)"
+            fi
